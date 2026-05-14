@@ -41,7 +41,18 @@ async def run(
     obv: AsyncAwaitableObserver[_TSource] = observer or AsyncAwaitableObserver()
     async with await source.subscribe_async(obv):
         log.debug("run(): waiting for observer ...")
-        return await asyncio.wait_for(obv, timeout)
+        try:
+            return await asyncio.wait_for(obv, timeout)
+        except asyncio.CancelledError:
+            # When an empty observable closes without emitting, AsyncAwaitableObserver
+            # cancels its own Future via self.cancel(). This makes wait_for() raise
+            # CancelledError rather than StopAsyncIteration. Convert to the documented
+            # behaviour for empty streams.
+            if obv.cancelled():
+                raise StopAsyncIteration(
+                    "Source observable completed without emitting any values"
+                ) from None
+            raise
 
 
 def subscribe_async(

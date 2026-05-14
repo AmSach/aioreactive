@@ -5,7 +5,6 @@ import aioreactive as rx
 from aioreactive.notification import OnCompleted, OnError, OnNext
 from aioreactive.testing import AsyncTestObserver, VirtualTimeEventLoop
 
-
 class EventLoopPolicy(asyncio.DefaultEventLoopPolicy):
     def get_event_loop(self) -> asyncio.AbstractEventLoop:
        return VirtualTimeEventLoop()
@@ -39,30 +38,15 @@ async def test_from_iterable_observer_throws():
 
     obv: AsyncTestObserver[int] = AsyncTestObserver(asend)
     await xs.subscribe_async(obv)
-
     with pytest.raises(Exception):
         await obv
 
     assert obv.values == [(0, OnNext(1)), (0, OnError(error))]
 
 
-# @pytest.mark.asyncio
-# async def test_from_iterable_close():
-#     xs = rx.from_iterable(range(10))
-#     sub: Optional[AsyncDisposable] = None
-
-#     async def asend(value: int) -> None:
-#         assert sub is not None
-#         await sub.dispose_async()
-#         await asyncio.sleep(0.1)
-
-#     async def athrow(err: Exception) -> None:
-#         print("Exception: ", err)
-
-#     obv: AsyncTestObserver[int] = AsyncTestObserver(asend, athrow)
-#     sub = await xs.subscribe_async(obv)
-
-#     # with pytest.raises(asyncio.CancelledError):
-#     await obv
-
-#     assert obv.values == [(0, OnNext(0)), (0, OnCompleted())]
+@pytest.mark.asyncio(loop_scope="module")
+async def test_run_empty_raises_stop_async_iteration():
+    """rx.run on an empty observable should raise StopAsyncIteration, not CancelledError."""
+    with pytest.raises(StopAsyncIteration) as exc_info:
+        await rx.run(rx.empty())
+    assert "completed without emitting" in str(exc_info.value)
